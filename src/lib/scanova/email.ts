@@ -13,11 +13,13 @@ export async function dispatchEmail(deliveryId?: string) {
   }
   await db().query(`update public.email_logs set delivery_status='failed',
     error_message='transport_unconfirmed',claim_token=null,claim_expires_at=null
-    where delivery_status='pending' and dispatch_attempts > 0
-      and ((dispatch_attempts >= 5 and next_attempt_at <= now()) or created_at < now()-interval '20 hours')
+    where delivery_status='pending'
+      and (error_message='provider_send_started' or (dispatch_attempts > 0
+        and ((dispatch_attempts >= 5 and next_attempt_at <= now()) or created_at < now()-interval '20 hours')))
       and coalesce(claim_expires_at,'-infinity') <= now()`)
   const { rows } = await db().query<{ id: string }>(`with due as (
     select id from public.email_logs where delivery_status='pending' and dispatch_attempts < 5
+      and error_message is distinct from 'provider_send_started'
       and next_attempt_at <= now() and coalesce(claim_expires_at,'-infinity') <= now()
       and (dispatch_attempts=0 or created_at >= now()-interval '20 hours')
       and ($1::uuid is null or id=$1)
@@ -43,9 +45,13 @@ export async function dispatchEmail(deliveryId?: string) {
   return { dispatched: outcomes.filter(Boolean).length }
 }
 
-type TicketFacts = {
+type DeliveryTicket = {
   ticket_id: string
   token_hash: string
+}
+
+type TicketFacts = {
+  ticket_id: string
   claim_token: string
   recipient: string
   name: string
@@ -61,15 +67,16 @@ export async function claimDelivery(id: string) {
     set claim_token=gen_random_uuid(),claim_expires_at=now()+interval '3 minutes'
     from public.registrations r,public.events e,public.qr_tickets t
     where l.id=$1 and l.delivery_status='pending' and coalesce(l.claim_expires_at,'-infinity')<=now()
+      and l.error_message is distinct from 'provider_send_started'
       and l.registration_id=r.id and l.event_id=r.event_id and e.id=l.event_id
       and r.registration_status='confirmed' and t.event_id=r.event_id and t.registration_id=r.id and t.ticket_status='active'
-    returning l.claim_token,l.recipient_email as recipient,r.full_name as name,e.event_name,
+    returning l.claim_token,t.id as ticket_id,l.recipient_email as recipient,r.full_name as name,e.event_name,
       e.event_date::text as date,e.start_time::text as start,e.end_time::text as end,e.venue`, [id])
   return facts ? { claimed: true, ...facts } : { claimed: false }
 }
 
 export async function deliveryQr(id: string, claim: string) {
-  const { rows: [facts] } = await db().query<TicketFacts>(`select t.id as ticket_id,t.token_hash
+  const { rows: [facts] } = await db().query<DeliveryTicket>(`select t.id as ticket_id,t.token_hash
     from public.email_logs l join public.registrations r on r.event_id=l.event_id and r.id=l.registration_id
     join public.qr_tickets t on t.event_id=l.event_id and t.registration_id=l.registration_id
     where l.id=$1 and l.claim_token=$2 and l.claim_expires_at > now()
@@ -81,12 +88,22 @@ export async function deliveryQr(id: string, claim: string) {
 export async function recordDelivery(data: Record<string, unknown>) {
   const id = uuid(data.deliveryId)
   const claim = uuid(data.claim)
+  if (data.outcome === 'begin') {
+    const { rowCount } = await db().query(`update public.email_logs set error_message='provider_send_started'
+      where id=$1 and claim_token=$2 and claim_expires_at > now() and delivery_status='pending'
+        and error_message is distinct from 'provider_send_started'`, [id,claim])
+    return { recorded: Boolean(rowCount) }
+  }
   if (data.outcome !== 'sent' && data.outcome !== 'rejected' && data.outcome !== 'retry') {
     throw new ApiError(400, 'invalid_outcome', 'Unknown delivery outcome.')
   }
   const reference = data.outcome === 'sent' ? text(data.providerReference, 1, 180) : null
   const { rowCount } = await db().query(`update public.email_logs set
-    delivery_status=case $3::text when 'sent' then 'sent' when 'rejected' then 'failed' else 'pending' end,
+    delivery_status=case
+      when $3::text='sent' then 'sent'
+      when $3='rejected' or error_message='provider_send_started' then 'failed'
+      else 'pending'
+    end,
     provider_reference=$4,sent_at=case when $3='sent' then now() else null end,
     error_message=case $3 when 'rejected' then 'provider_rejected' when 'retry' then 'transport_unconfirmed' else null end,
     claim_token=null,claim_expires_at=null
