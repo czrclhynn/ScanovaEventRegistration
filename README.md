@@ -1,6 +1,6 @@
 # Scanova Event Registration
 
-Scanova reserves seats in Supabase PostgreSQL, issues a private QR ticket for each successful registration, and queues a confirmation email for n8n. Authorized staff use the dashboard or camera scanner to check attendees in. Scanova uses the existing Next.js App Router and React interface, Supabase Auth for staff sessions, ZXing for local QR decoding, and Resend through n8n for email.
+Scanova reserves seats in Supabase PostgreSQL, issues a private QR ticket for each successful registration, and queues a confirmation email for n8n. Authorized staff use the dashboard or camera scanner to check attendees in. Scanova uses Next.js and React, Supabase Auth for staff sessions, ZXing for local QR decoding, and the Gmail API through n8n for email.
 
 ## Run locally
 
