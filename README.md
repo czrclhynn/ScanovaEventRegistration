@@ -1,10 +1,9 @@
 # Scanova Event Registration
 
-<<<<<<< HEAD
+HEAD
 Scanova is a full-stack event registration and attendance system for seminars, workshops, and community events. It provides public seat reservations, private QR tickets, staff authentication, physical-camera check-in, attendee dashboards, CSV export, ticket revocation, and confirmation-email delivery.
 =======
 Scanova reserves seats in Supabase PostgreSQL, issues a private QR ticket for each successful registration, and queues a confirmation email for n8n. Authorized staff use the dashboard or camera scanner to check attendees in. Scanova uses Next.js and React, Supabase Auth for staff sessions, ZXing for local QR decoding, and the Gmail API through n8n for email.
->>>>>>> feature/backend-integration
 
 The application uses a Next.js App Router interface and two complementary data platforms:
 
