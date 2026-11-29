@@ -73,7 +73,7 @@ export function StaffArea({ mode, openEditor, go, notify, Icon, Logo }: Art & Na
     <button className="scanner-exit" onClick={() => go('home')}>Back to event site</button>
     <form className="entry-card glass" onSubmit={signIn}>
       <Logo/><div className="scanner-icon"><Icon name="users" size={32}/></div>
-      <h1>Staff sign-in</h1>
+      <h1>Organizer sign-in</h1>
       {profile === undefined ? <p role="status">Checking your session…</p> : <>
         <label className="field text-left"><span>Email address</span><input name="email" type="email" autoComplete="username" required/></label>
         <label className="field text-left"><span>Password</span><input name="password" type="password" autoComplete="current-password" required/></label>
@@ -403,9 +403,9 @@ function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art
   }
   const current = result && outcomes[result.result]
   return <>
-    {!active && <div className="scanner-entry"><button className="scanner-exit" onClick={exit}>Exit staff mode</button>
+    {!active && <div className="scanner-entry"><button className="scanner-exit" onClick={exit}>Exit Organizer mode</button>
       <div className="entry-card glass"><Logo/><div className="scanner-icon"><Icon name="scan" size={34}/></div><span className="kicker">Event operations</span>
-        <h1>Staff Check-in<br/>Mode</h1><fieldset disabled={readingImage}>{picker}</fieldset>
+        <h1>Organizer Check-in<br/>Mode</h1><fieldset disabled={readingImage}>{picker}</fieldset>
         {event && <div className="entry-meta"><span><Icon name="calendar"/>{dateLabel(event.date)}</span><span><Icon name="pin"/>{event.venue}</span></div>}
         <p>Use the camera or choose a saved QR image.</p>
         <button className="primary" disabled={starting || readingImage || !event} onClick={start}>{starting ? 'Requesting camera…' : 'Start Scanner'}</button>
@@ -420,7 +420,7 @@ function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art
       </div></div>}
     <div className="live-scanner" hidden={!active}>
       <video ref={video} muted playsInline className="absolute inset-0 h-full w-full object-cover" aria-label="Live QR camera preview"/>
-      <div className="scanner-top"><button aria-label="Stop Scanner" title="Stop Scanner" onClick={stopScanner}><Icon name="x"/></button><div><Logo compact/><span>Staff check-in</span></div><span className="live-dot">LIVE</span></div>
+      <div className="scanner-top"><button aria-label="Stop Scanner" title="Stop Scanner" onClick={stopScanner}><Icon name="x"/></button><div><Logo compact/><span>Organizer check-in</span></div><span className="live-dot">LIVE</span></div>
       <div className="scan-copy"><h2>Scan attendee ticket</h2><p>Align the QR code within the frame.</p>{error && <p role="alert">{error}</p>}</div>
       <div className="scan-target w-max" aria-hidden="true"><div className="viewfinder"><i/><i/><i/><i/><span/></div></div>
       <div className="scanner-controls">

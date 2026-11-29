@@ -71,7 +71,7 @@ function Header({ screen, go }: { screen: Screen; go: (s: Screen) => void }) {
     <nav className={open ? 'open' : ''}>
       <a href="/events">All events</a>
       <button onClick={() => go('home')}>How it works</button>
-      <button className={screen === 'scanner' ? 'active' : ''} onClick={() => go('scanner')}>Staff mode</button>
+      <button className={screen === 'scanner' ? 'active' : ''} onClick={() => go('scanner')}>Organizer</button>
       <button className={screen === 'dashboard' ? 'active' : ''} onClick={() => go('dashboard')}>Attendees</button>
     </nav>
     <div className="header-actions">
@@ -127,7 +127,7 @@ function Landing({ go, event }: { go: (s: Screen) => void; event?: ScanovaEvent 
         </div>
         <div className="device scanner-device">
           <div className="camera-noise"/><div className="viewfinder mini"><i/><i/><i/><i/><span/></div>
-          <p>Align QR code within frame</p><div className="scanner-count"><small>Staff check-in</small></div>
+          <p>Align QR code within frame</p><div className="scanner-count"><small>Organizer check-in</small></div>
         </div>
       </div>
     </section>
@@ -158,7 +158,7 @@ function Landing({ go, event }: { go: (s: Screen) => void; event?: ScanovaEvent 
 }
 
 function Footer({ go }: { go: (s: Screen) => void }) {
-  return <footer><div><Logo/><p>Thoughtful registration. Effortless entry.</p></div><div><span>EXPLORE</span><button onClick={() => go('register')}>Register</button><button onClick={() => go('scanner')}>Staff check-in</button><button onClick={() => go('dashboard')}>Attendee list</button></div><div><span>EVENT SUPPORT</span><a href="mailto:hello@scanova.events">hello@scanova.events</a><p>+63 2 8123 4567</p></div><div className="footer-bottom"><span>© 2026 Scanova</span><span>Made for better arrivals.</span></div></footer>
+  return <footer><div><Logo/><p>Thoughtful registration. Effortless entry.</p></div><div><span>EXPLORE</span><button onClick={() => go('register')}>Register</button><button onClick={() => go('scanner')}>Organizer check-in</button><button onClick={() => go('dashboard')}>Attendee list</button></div><div><span>EVENT SUPPORT</span><a href="mailto:hello@scanova.events">hello@scanova.events</a><p>+63 2 8123 4567</p></div><div className="footer-bottom"><span>© 2026 Scanova</span><span>Made for better arrivals.</span></div></footer>
 }
 
 function Registration({ go, events, selected, choose, loadError, confirmed }: {
@@ -232,7 +232,7 @@ function Registration({ go, events, selected, choose, loadError, confirmed }: {
         {errors.consent && <small className="consent-error">{errors.consent}</small>}
         {(errors.form || loadError) && <p className="consent-error" role="alert">{errors.form || loadError}</p>}
         <button className="primary submit" disabled={loading || !event || event.status !== 'open'}>{loading ? <><span className="spinner"/> Creating your ticket…</> : <>Register & get my QR</>}</button>
-        <p className="privacy">The event organizer and authorized staff use your details to manage registration and attendance. Your name, email, and ticket are shared with the email delivery service.</p>
+        <p className="privacy">Authorized organizers use your details to manage registration and attendance. Your name, email, and ticket are shared with the email delivery service.</p>
       </form>
     </section>
   </div>
@@ -298,7 +298,7 @@ function SystemFlow({ go }: { go:(s:Screen)=>void }) {
     ['Backend / Automation','scan','QR generator','Unique ticket ID encoded'],
     ['Messaging','mail','Email automation','Confirmation is composed'],
     ['Messaging','mail','Attendee inbox','QR ticket is delivered'],
-    ['Event Day','scan','On-site scanner','Staff validates ticket'],
+    ['Event Day','scan','On-site scanner','Organizer validates ticket'],
     ['Event Day','check','Database update','Status marked checked in'],
   ]
   return <div className="flow-page page-wrap"><button className="back-link" onClick={()=>go('dashboard')}>Back to dashboard</button><div className="page-heading"><span className="kicker">System architecture</span><h1>One connected flow.<br/><em>Seven clear moments.</em></h1><p>From the first form field to the final check-in, every transition is traceable.</p></div><div className="flow-stage glass"><div className="stage-labels"><span>01 · FRONTEND</span><span>02 · BACKEND / AUTOMATION</span><span>03 · MESSAGING</span><span>04 · EVENT DAY</span></div><div className="flow-nodes">{nodes.map((n,i)=><div className="flow-item" key={n[2]}><article><span className="node-num">{String(i+1).padStart(2,'0')}</span><div className="icon-box"><Icon name={n[1]}/></div><small>{n[0]}</small><h3>{n[2]}</h3><p>{n[3]}</p></article>{i<nodes.length-1&&<div className="connector"><i/><Icon name="arrow" size={15}/></div>}</div>)}</div><div className="flow-note"><Icon name="spark"/><span><strong>Designed for integration</strong> Supabase stores confirmations and attendance. n8n sends the confirmation email after ticket issuance.</span></div></div></div>

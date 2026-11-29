@@ -1,7 +1,7 @@
 import 'server-only'
 import { db } from './db'
 import { ApiError, text, uuid } from './http'
-import { ticketPng } from './tickets'
+import { ticketModules, ticketPng } from './tickets'
 
 export async function dispatchEmail(deliveryId?: string) {
   const value = process.env.N8N_WEBHOOK_URL
@@ -52,6 +52,7 @@ type DeliveryTicket = {
 
 type TicketFacts = {
   ticket_id: string
+  token_hash: string
   claim_token: string
   recipient: string
   name: string
@@ -70,9 +71,11 @@ export async function claimDelivery(id: string) {
       and l.error_message is distinct from 'provider_send_started'
       and l.registration_id=r.id and l.event_id=r.event_id and e.id=l.event_id
       and r.registration_status='confirmed' and t.event_id=r.event_id and t.registration_id=r.id and t.ticket_status='active'
-    returning l.claim_token,t.id as ticket_id,l.recipient_email as recipient,r.full_name as name,e.event_name,
+    returning l.claim_token,t.id as ticket_id,t.token_hash,l.recipient_email as recipient,r.full_name as name,e.event_name,
       e.event_date::text as date,e.start_time::text as start,e.end_time::text as end,e.venue`, [id])
-  return facts ? { claimed: true, ...facts } : { claimed: false }
+  if (!facts) return { claimed: false }
+  const { token_hash, ...delivery } = facts
+  return { claimed: true, ...delivery, qr_modules: ticketModules(delivery.ticket_id, token_hash) }
 }
 
 export async function deliveryQr(id: string, claim: string) {
