@@ -4,7 +4,7 @@ import { db, getEvents } from './db'
 import { claimDelivery, deliveryQr, dispatchEmail, queueResend, recordDelivery } from './email'
 import { ApiError, automationRequest, body, browserMutation, json, rateLimit, respond, text, uuid } from './http'
 import { register } from './registration'
-import { checkIn, checkinRoster, dashboard, exportAttendees, revokeTicket, saveEvent } from './staff'
+import { checkIn, checkinRoster, dashboard, deleteEvent, exportAttendees, revokeTicket, saveEvent } from './staff'
 
 
 
@@ -118,6 +118,10 @@ export async function POST(request: Request, context: Context) {
       return checkIn(data, profile.id)
     }
     if (path === 'staff/events') return saveEvent(data, (await requireStaff(true)).id)
+    if (path === 'staff/delete-event') {
+      const profile = await requireStaff(true)
+      return deleteEvent(uuid(data.eventId), profile.id)
+    }
     if (path === 'staff/revoke') return revokeTicket(uuid(data.ticketId), (await requireStaff(true)).id)
     if (path === 'staff/resend') {
       const profile = await requireStaff(true)

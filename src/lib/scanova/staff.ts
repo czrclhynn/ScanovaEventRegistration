@@ -98,6 +98,37 @@ export async function saveEvent(data: Record<string, unknown>, staffId: string) 
   }
 }
 
+export async function deleteEvent(eventId: string, staffId: string) {
+  const connection = await db().connect()
+  try {
+    await connection.query('begin')
+    const { rows: [event] } = await connection.query<{ registration_status: string }>(
+      'select registration_status from public.events where id=$1 for update', [eventId],
+    )
+    if (!event) throw new ApiError(404, 'invalid_event', 'The event could not be found.')
+    if (event.registration_status !== 'archived') {
+      throw new ApiError(409, 'event_not_archived', 'Archive the event before deleting it.')
+    }
+
+    await connection.query('delete from public.checkin_logs where event_id=$1', [eventId])
+    await connection.query('delete from public.email_logs where event_id=$1', [eventId])
+    await connection.query('delete from public.qr_tickets where event_id=$1', [eventId])
+    await connection.query('delete from public.registrations where event_id=$1', [eventId])
+    await connection.query('delete from public.events where id=$1', [eventId])
+    await connection.query(
+      "insert into public.audit_logs(user_id,action,entity_type,entity_id) values ($1,'event_deleted','event',$2)",
+      [staffId, eventId],
+    )
+    await connection.query('commit')
+    return { deleted: true }
+  } catch (error) {
+    await connection.query('rollback').catch(() => undefined)
+    throw error
+  } finally {
+    connection.release()
+  }
+}
+
 export async function checkIn(data: Record<string, unknown>, staffId: string): Promise<CheckinResult> {
   const eventId = uuid(data.eventId).toLowerCase()
   const reference = typeof data.reference === 'string' ? data.reference.trim() : ''

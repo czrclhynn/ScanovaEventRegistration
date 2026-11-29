@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ComponentType, type FormEvent } from 'react'
 import type { IScannerControls } from '@zxing/browser'
 import { scanova, ScanovaRequestError } from '@/lib/scanova/client'
 import { dateLabel, type Attendee, type CheckinResult, type CheckinRoster, type DashboardData, type ScanovaEvent } from '@/lib/scanova/types'
@@ -129,14 +129,15 @@ function Dashboard({ event, picker, profile, signOut, notify, refreshEvents, err
     return () => { controller.abort(); clearTimeout(debounce); clearInterval(timer) }
   }, [eventId, search, filter, page, revision])
 
-  const action = async (path: string, data: Record<string, unknown>, success: string) => {
+  const action = async (path: string, data: Record<string, unknown>, success: string, onSuccess?: () => Promise<void>) => {
     if (busy) return
     setFailure('')
     setBusy(true)
     try {
       await scanova(path, data)
-      setRevision(current => current + 1)
       notify(success)
+      if (onSuccess) await onSuccess()
+      else setRevision(current => current + 1)
     } catch (error) { setFailure(message(error)) }
     finally { setBusy(false) }
   }
@@ -180,14 +181,20 @@ function Dashboard({ event, picker, profile, signOut, notify, refreshEvents, err
         <p>Registration, ticket delivery, and event check-in status.</p></div>
         {profile.role === 'admin' && <button className="secondary" title="Export CSV" onClick={exportCsv} disabled={busy || !event}><Icon name="download"/> Export CSV</button>}
       </header>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div className="min-w-48 flex-1">{picker}</div>
-        {profile.role === 'admin' && <>
-          <button className="secondary" onClick={() => setEditing('new')}>Create event</button>
-          <button className="secondary" disabled={!event} onClick={() => setEditing('edit')}>Edit event</button>
-        </>}
-        <button className="secondary" onClick={() => go('home')}>Event site</button>
-        <button className="secondary" onClick={signOut}>Sign out</button>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <div className="dashboard-event-picker min-w-0 flex-1 basis-full sm:basis-48">{picker}</div>
+        <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap">
+          {profile.role === 'admin' && <>
+            <button className="primary h-[50px]" onClick={() => setEditing('new')}>Create event</button>
+            <button className="secondary h-[50px]" disabled={!event} onClick={() => setEditing('edit')}>Edit event</button>
+            {event?.status === 'archived' && <button className="secondary dashboard-delete-event h-[50px]" disabled={busy || !!editing} onClick={() => {
+              const confirmed = window.confirm(`Permanently delete “${event.name}”? This removes its registrations, QR tickets, check-ins, and email delivery records. This cannot be undone.`)
+              if (confirmed) void action('staff/delete-event', { eventId: event.id }, 'Event deleted', refreshEvents)
+            }}>Delete event</button>}
+          </>}
+          <button className="secondary h-[50px]" onClick={() => go('home')}>Event site</button>
+          <button className="secondary h-[50px]" onClick={signOut}>Sign out</button>
+        </div>
       </div>
       {(error || failure) && <p className="consent-error" role="alert">{failure || error}</p>}
       {editing && <EventEditor event={editing === 'edit' ? event : undefined} close={() => setEditing(null)}
@@ -270,6 +277,7 @@ function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art
 }) {
   const [active, setActive] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [readingImage, setReadingImage] = useState(false)
   const [torch, setTorch] = useState(false)
   const [torchAvailable, setTorchAvailable] = useState(false)
   const [error, setError] = useState('')
@@ -277,6 +285,7 @@ function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art
   const [manual, setManual] = useState(false)
   const [stats, setStats] = useState<CheckinRoster['stats']>()
   const video = useRef<HTMLVideoElement>(null)
+  const qrFile = useRef<HTMLInputElement>(null)
   const media = useRef<MediaStream | null>(null)
   const controls = useRef<IScannerControls | null>(null)
   const generation = useRef(0)
@@ -320,9 +329,9 @@ function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art
     }
   }
   const start = async () => {
-    if (!eventId || starting || active) return
+    if (!eventId || starting || active || readingImage) return
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setError('Camera access needs HTTPS and a supported browser. Use manual verification.')
+      setError('Camera access needs HTTPS and a supported browser. Choose a QR image or use manual verification.')
       return
     }
     const attempt = ++generation.current
@@ -347,9 +356,41 @@ function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art
       stop()
       setActive(false)
       setError(error instanceof DOMException && error.name === 'NotAllowedError'
-        ? 'Camera permission was denied. You can verify tickets manually.'
-        : 'The camera could not be started. You can verify tickets manually.')
+        ? 'Camera permission was denied. Choose a QR image or use manual verification.'
+        : 'The camera could not be started. Choose a QR image or use manual verification.')
     } finally { setStarting(false) }
+  }
+  const scanImage = async (change: ChangeEvent<HTMLInputElement>) => {
+    const file = change.currentTarget.files?.[0]
+    change.currentTarget.value = ''
+    if (!file || !eventId || starting || active || readingImage || paused.current) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024) {
+      setError('Choose a PNG, JPEG, or WebP image up to 12 MB.')
+      return
+    }
+    const attempt = generation.current
+    const url = URL.createObjectURL(file)
+    setError('')
+    setReadingImage(true)
+    try {
+      const { BrowserQRCodeReader } = await import('@zxing/browser')
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      if (image.naturalWidth * image.naturalHeight > 20_000_000) {
+        if (generation.current === attempt) setError('Choose a smaller image or crop it around the QR code.')
+        return
+      }
+      const decoded = await new BrowserQRCodeReader().decodeFromImageElement(image)
+      if (generation.current !== attempt) return
+      lastScan.current = null
+      await check(decoded.getText())
+    } catch {
+      if (generation.current === attempt) setError('No QR code could be read. Try a clear image that shows the whole code.')
+    } finally {
+      URL.revokeObjectURL(url)
+      setReadingImage(false)
+    }
   }
   const closeResult = () => { setResult(undefined); paused.current = false }
   const stopScanner = () => { stop(); setActive(false); setStarting(false); lastScan.current = null; closeResult() }
@@ -364,12 +405,16 @@ function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art
   return <>
     {!active && <div className="scanner-entry"><button className="scanner-exit" onClick={exit}>Exit staff mode</button>
       <div className="entry-card glass"><Logo/><div className="scanner-icon"><Icon name="scan" size={34}/></div><span className="kicker">Event operations</span>
-        <h1>Staff Check-in<br/>Mode</h1>{picker}
+        <h1>Staff Check-in<br/>Mode</h1><fieldset disabled={readingImage}>{picker}</fieldset>
         {event && <div className="entry-meta"><span><Icon name="calendar"/>{dateLabel(event.date)}</span><span><Icon name="pin"/>{event.venue}</span></div>}
-        <p>Camera access reads ticket QR codes on this device.</p>
-        <button className="primary" disabled={starting || !event} onClick={start}>{starting ? 'Requesting camera…' : 'Start Scanner'}</button>
+        <p>Use the camera or choose a saved QR image.</p>
+        <button className="primary" disabled={starting || readingImage || !event} onClick={start}>{starting ? 'Requesting camera…' : 'Start Scanner'}</button>
         {starting && <button className="secondary mt-2" onClick={stopScanner}>Cancel camera request</button>}
-        <button className="secondary mt-2" disabled={!event} onClick={() => setManual(true)}>Manual verification</button>
+        <input ref={qrFile} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={scanImage}/>
+        <button className="secondary" disabled={!event || starting || readingImage} onClick={() => qrFile.current?.click()}>
+          <Icon name="scan" size={17}/>{readingImage ? 'Reading QR image…' : 'Upload QR image'}
+        </button>
+        <button className="secondary" disabled={!event || readingImage} onClick={() => setManual(true)}>Manual verification</button>
         <button className="text-button mx-auto" onClick={signOut}>Sign out</button>
         {(error || errorMessage) && <p role="alert">{error || errorMessage}</p>}
       </div></div>}
