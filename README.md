@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/favicon.svg" width="96" height="96" alt="Scanova favicon">
+  <img src="public/scanova-logo.png" width="96" height="96" alt="Scanova logo">
   <h1>Scanova Event Registration</h1>
   <p><strong>Thoughtful registration. Effortless entry.</strong></p>
   <p>Scanova gives attendees a QR ticket when they reserve a seat and helps organizers manage events, send confirmations, and check guests in.</p>
@@ -17,13 +17,13 @@
     <a href="#highlights">Highlights</a> ·
     <a href="#features">Features</a> ·
     <a href="#tech-stack">Tech Stack</a> ·
+    <a href="#team--contributors">Team / Contributors</a> ·
     <a href="#getting-started">Getting Started</a> ·
     <a href="#configuration">Configuration</a> ·
     <a href="#available-scripts">Available Scripts</a> ·
     <a href="#testing">Testing</a> ·
     <a href="#project-structure">Project Structure</a> ·
-    <a href="#documentation">Documentation</a> ·
-    <a href="#team--contributors">Team / Contributors</a>
+    <a href="#documentation">Documentation</a>
   </p>
 </div>
 
@@ -83,6 +83,16 @@ Supabase PostgreSQL stores the operational records. After a reservation succeeds
 | Automation and email | n8n, Gmail API with OAuth 2.0 |
 | Testing | Node.js assertions, Fetch, PostgreSQL, and ZXing in the registration verifier |
 | Tooling and deployment | mise, pnpm, oxfmt, Figma Make |
+
+## Team / Contributors
+
+| Name | Role | Contributions |
+| --- | --- | --- |
+| Czercie Lhyanne Basco | Full-Stack Developer | UI/UX mock-up, frontend and backend development, system integration |
+| Jan Darwin Eugenio | QA Lead | Test planning, test case development, system testing, bug tracking and quality assurance |
+| Mark Janel Cortas | Database Administrator | Database design, schema management, SQL queries, data integrity and database optimization |
+| Geena Mae Nuesca | Frontend Developer | UI implementation, reusable frontend components, responsive layouts and interface refinement |
+| Khyle Cervantes | Documentation & Integration | Technical documentation, system documentation, integration support and documentation maintenance |
 
 ## Getting Started
 
@@ -201,7 +211,7 @@ For manual acceptance, test Organizer permissions, camera and image upload, manu
 .
 ├── .figma/make/                  # Managed install, preview, build, and deployment
 ├── n8n/                          # Gmail confirmation workflow and setup guide
-├── public/                       # Static assets, including the project favicon
+├── public/                       # Static assets, including the Scanova logo
 ├── scripts/                      # Registration verification and edge deployment helpers
 ├── src/
 │   ├── app/
@@ -227,16 +237,6 @@ For manual acceptance, test Organizer permissions, camera and image upload, manu
 | [n8n confirmation workflow](n8n/N8N_SETUP.md) | Gmail credentials, webhook setup, retries, and acceptance checks |
 | [Figma Make lifecycle](.figma/README.md) | Project setup, preview, and publishing |
 | [Registration verifier](scripts/verify-registration.mjs) | Integration assertions and temporary fixture cleanup |
-
-## Team / Contributors
-
-| Name | Role | Contributions |
-| --- | --- | --- |
-| Czercie Lhyanne Basco | Full-Stack Developer | UI/UX mock-up, frontend and backend development, system integration |
-| Jan Darwin Eugenio | QA Lead | Test planning, test case development, system testing, bug tracking and quality assurance |
-| Mark Janel Cortas | Database Administrator | Database design, schema management, SQL queries, data integrity and database optimization |
-| Geena Mae Nuesca | Frontend Developer | UI implementation, reusable frontend components, responsive layouts and interface refinement |
-| Khyle Cervantes | Documentation & Integration | Technical documentation, system documentation, integration support and documentation maintenance |
 
 <hr>
 
