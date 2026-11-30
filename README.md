@@ -1,430 +1,245 @@
-# Scanova Event Registration
+<div align="center">
+  <img src="public/favicon.svg" width="96" height="96" alt="Scanova favicon">
+  <h1>Scanova Event Registration</h1>
+  <p><strong>Thoughtful registration. Effortless entry.</strong></p>
+  <p>Scanova gives attendees a QR ticket when they reserve a seat and helps organizers manage events, send confirmations, and check guests in.</p>
+  <p>
+    <img src="https://img.shields.io/badge/Next.js-10182D?style=flat-square&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js">
+    <img src="https://img.shields.io/badge/React-34445F?style=flat-square&amp;logo=react&amp;logoColor=white" alt="React">
+    <img src="https://img.shields.io/badge/TypeScript-34445F?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript">
+    <img src="https://img.shields.io/badge/Tailwind_CSS-34445F?style=flat-square&amp;logo=tailwindcss&amp;logoColor=white" alt="Tailwind CSS">
+    <img src="https://img.shields.io/badge/Supabase-10182D?style=flat-square&amp;logo=supabase&amp;logoColor=white" alt="Supabase">
+    <img src="https://img.shields.io/badge/n8n-A74237?style=flat-square&amp;logo=n8n&amp;logoColor=white" alt="n8n">
+    <img src="https://img.shields.io/badge/Gmail_API-A74237?style=flat-square&amp;logo=gmail&amp;logoColor=white" alt="Gmail API">
+  </p>
+  <p>
+    <a href="#about">About</a> ·
+    <a href="#highlights">Highlights</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#tech-stack">Tech Stack</a> ·
+    <a href="#getting-started">Getting Started</a> ·
+    <a href="#configuration">Configuration</a> ·
+    <a href="#available-scripts">Available Scripts</a> ·
+    <a href="#testing">Testing</a> ·
+    <a href="#project-structure">Project Structure</a> ·
+    <a href="#documentation">Documentation</a> ·
+    <a href="#team--contributors">Team / Contributors</a>
+  </p>
+</div>
 
-HEAD
-Scanova is a full-stack event registration and attendance system for seminars, workshops, and community events. It provides public seat reservations, private QR tickets, staff authentication, physical-camera check-in, attendee dashboards, CSV export, ticket revocation, and confirmation-email delivery.
-=======
-Scanova reserves seats in Supabase PostgreSQL, issues a private QR ticket for each successful registration, and queues a confirmation email for n8n. Authorized staff use the dashboard or camera scanner to check attendees in. Scanova uses Next.js and React, Supabase Auth for staff sessions, ZXing for local QR decoding, and the Gmail API through n8n for email.
+## About
 
-The application uses a Next.js App Router interface and two complementary data platforms:
+Scanova is an event registration and attendance system for seminars, workshops, and community events. Attendees can reserve a seat without creating an account. Organizers track registrations and check-ins in one place, replacing separate sign-up forms, attendee spreadsheets, and manual attendance lists.
 
-- **Supabase PostgreSQL** stores events, registrations, QR tickets, check-in records, email delivery state, audit records, staff profiles, and rate limits.
-- **Payload CMS** provides the Figma-managed `/admin` CMS, media, folders, tags, and an event CMS collection.
+Supabase PostgreSQL stores the operational records. After a reservation succeeds, Scanova issues a private QR ticket immediately and queues a confirmation for n8n to send through Gmail. On event day, organizers use the same ticket to verify entry.
 
-The public registration and operations workflow is primarily backed by Supabase. Payload CMS is kept as a separate editorial/admin surface and must not be confused with the staff authorization used by the scan and dashboard features.
+[Open the live Scanova site](https://scanova-eventregistration.figma.site/)
+
+## Highlights
+
+- **Capacity protection** — PostgreSQL locks the event during registration to prevent concurrent requests from overselling the last seat. Idempotent request IDs let the browser retry safely.
+- **Immediate QR tickets** — The registration page displays a scannable ticket even while the confirmation email is pending.
+- **QR in the email body** — The confirmation draws the QR directly in the message and includes a PNG attachment as a fallback.
+- **Flexible check-in** — Use a device camera, upload a saved QR image, or search for a ticket manually. A repeated scan returns the original check-in instead of recording another arrival.
 
 ## Features
 
-### Public registration
+### Attendees
 
-- Browse the event catalog and available seat counts.
-- Select an open event and submit name, email, organization, and international-format phone number.
-- Require explicit consent for registration and attendance processing.
-- Reserve seats transactionally so two concurrent requests cannot overbook a final slot.
-- Prevent duplicate confirmed registrations for the same email and event.
-- Accept a stable request ID to make a browser retry idempotent.
-- Return a signed PNG QR ticket immediately after a successful reservation.
-- Download the ticket or QR image and add the event to a calendar.
+- Browse the event catalog, check seat availability, and register for an open event.
+- View and download a private QR ticket, add the event to a calendar, and preview the confirmation email.
+- Receive the confirmation at the email address entered on the registration form when delivery is configured.
 
-### Staff operations
+### Organizers
 
-- Authenticate through Supabase Auth with a local, HTTP-only session cookie.
-- Separate `staff` and `admin` roles.
-- Search attendees and filter the roster by all, checked-in, or waiting status.
-- Review registration, ticket, email-delivery, and attendance status.
-- Scan tickets with a phone or laptop camera using ZXing.
-- Fall back to manual ticket-ID verification.
-- Prevent duplicate attendance and detect already checked-in, revoked, mismatched, or invalid tickets.
-- Keep an attendance trend and live dashboard statistics.
-- Create and edit events as an administrator.
-- Export matching attendee rows to a formula-safe CSV.
-- Revoke active tickets.
-- Requeue confirmation email after a definitive provider rejection.
+- Sign in with Supabase Auth and select an event for check-in. The underlying organizer role is `staff`.
+- Scan a QR with a camera, upload a PNG, JPEG, or WebP, or look up an attendee by name, email, or ticket ID.
+- See whether a ticket is valid, revoked, for another event, or already checked in.
 
-### Confirmation delivery
+### Administrators
 
-- Queue confirmation delivery in PostgreSQL as soon as registration succeeds.
-- Dispatch to n8n with a shared automation secret.
-- Claim and retry deliveries atomically.
-- Limit automatic attempts and use exponential scheduling.
-- Fetch the QR as an image inside a short-lived delivery claim.
-- Report accepted, rejected, or uncertain delivery outcomes back to the application.
-- Keep the registration and QR usable even when email delivery fails.
+- Create an event in a modal, edit event details and capacity, close registration, or archive an event to hide it from the catalog.
+- Delete an archived event and its associated operational records after confirming the action.
+- Search and filter the Attendee List, view attendance trends and delivery status, and export matching rows to CSV.
+- Revoke tickets and requeue a confirmation after a definitive email-provider rejection.
 
-## System architecture
+### System features
 
-```text
-Visitor / Staff browser
-         |
-         v
-Next.js App Router
-  |-- Public event and registration screens
-  |-- Staff dashboard and QR scanner
-  `-- /api/scanova/* route handler
-         |
-         +--> Supabase Auth (staff sessions)
-         |
-         +--> Supabase PostgreSQL
-         |      |-- events
-         |      |-- registrations
-         |      |-- qr_tickets
-         |      |-- checkin_logs
-         |      |-- email_logs
-         |      |-- audit_logs
-         |      `-- scanova_rate_limits
-         |
-         `--> n8n webhook
-                |
-                `--> Resend confirmation email
-```
+- Supabase enforces duplicate-registration and check-in constraints. The database stores a digest of the QR reference.
+- Scanova checks roles server-side, keeps organizer sessions in HTTP-only cookies, and records privileged actions in an audit log.
+- n8n uses short-lived delivery claims and a send reservation to prevent duplicate provider sends. Scanova holds uncertain sends for review.
+- Payload CMS provides a separate Figma-managed `/admin` for editorial content and media. Its Events collection is separate from Scanova’s operational events.
 
-The main UI is in `src/app/(frontend)`. The custom `/api/scanova/[...segments]` route forwards to the direct Node.js implementation or, when enabled, to the supplied Supabase Edge relay. Payload's managed routes remain under `src/app/(payload)` and should not be edited directly.
-
-### Registration flow
-
-1. The browser submits registration data to `POST /api/scanova/registrations`.
-2. The server validates the origin, body size, JSON shape, fields, consent, and rate limits.
-3. PostgreSQL calls `scanova_register` and locks the event row.
-4. The database checks event status, deadline, duplicate email, request-ID idempotency, and capacity.
-5. A confirmed registration gets an active QR ticket.
-6. The QR reference is derived from a random ticket ID and `SCANOVA_TICKET_KEY`; only a SHA-256 digest is stored in PostgreSQL.
-7. An email-delivery record is created for n8n.
-8. The browser receives the attendee details and PNG QR data URL.
-9. n8n claims the delivery, retrieves the QR, sends through Resend, and reports the final provider state.
-
-### Check-in flow
-
-1. Staff sign in through Supabase Auth.
-2. The server loads the matching `public.profiles` row and role.
-3. Staff select an event and start the camera scanner or use manual verification.
-4. The scanner sends the QR token or ticket UUID to `POST /api/scanova/staff/checkin`.
-5. PostgreSQL verifies the token, ticket status, event, registration state, and attendance uniqueness.
-6. First check-in creates a `checkin_logs` row and audit entry. A repeated scan returns `already_checked_in`.
-
-## Technology stack
+## Tech Stack
 
 | Area | Technology |
 | --- | --- |
-| Framework | Next.js 16 App Router, React 19 |
-| Language | TypeScript |
-| CMS | Payload 4 beta with `@payloadcms/figma` |
-| Database | Supabase-hosted PostgreSQL |
-| Staff auth | Supabase Auth plus `@supabase/ssr` |
-| QR generation | `qrcode` |
-| Camera QR decoding | `@zxing/browser` |
-| Email automation | n8n |
-| Email provider | Resend |
-| Styling | Tailwind CSS v4 |
-| Package manager | pnpm |
-| Runtime | Node.js 24 or 26+, matching `.mise.toml` |
+| Frontend | Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4 |
+| Backend and APIs | Next.js route handlers, Node.js, optional Supabase Edge Function relay |
+| Database | Supabase PostgreSQL, `pg`, SQL migrations |
+| Authentication | Supabase Auth and `@supabase/ssr` for Organizer access, Figma-managed Payload authentication for CMS editors |
+| CMS and media | Payload CMS 4 beta, `@payloadcms/figma`, managed Media uploads |
+| QR tickets | `qrcode` for PNGs and QR modules, ZXing for camera and image decoding |
+| Automation and email | n8n, Gmail API with OAuth 2.0 |
+| Testing | Node.js assertions, Fetch, PostgreSQL, and ZXing in the registration verifier |
+| Tooling and deployment | mise, pnpm, oxfmt, Figma Make |
 
-## Repository layout
+## Getting Started
 
-```text
-src/app/(frontend)/       Public and staff React screens
-src/app/(frontend)/api/   Next.js Scanova API proxy
-src/app/(payload)/        Managed Payload CMS/admin routes
-src/collections/          Payload collection definitions
-src/lib/scanova/          Database, auth, registration, ticket, email, and API logic
-src/lib/payload.ts        Shared Payload lookup utilities
-src/payload.config.ts     Figma-managed Payload configuration
-supabase/migrations/      Ordered Scanova PostgreSQL migrations
-supabase/functions/       Optional Supabase Edge relay implementation
-scripts/                  Live registration verification and edge packaging
-n8n/                      Confirmation workflow and setup documentation
-public/                   Static public assets
-.figma/make/              Figma Make lifecycle scripts
-.env.example              Runtime environment-variable template
+### Prerequisites
+
+- Node.js `24.22.3` and pnpm `10.34.3`, as pinned in [`.mise.toml`](.mise.toml).
+- A Supabase project and a Supabase Auth user for Organizer access.
+- A connected Figma Make workspace for the managed Payload runtime. Use HTTPS for the deployed site and camera access. Localhost can be used for local camera testing.
+- An n8n instance and a Gmail sender mailbox if you want confirmations delivered by email.
+
+### Install and configure
+
+Run the following from the repository root:
+
+```bash
+pnpm install --frozen-lockfile
 ```
 
-Do not directly edit files under `src/app/(payload)`. That route tree is managed by Payload.
+Copy [`.env.example`](.env.example) to `.env`.
 
-## Prerequisites
+```bash
+cp .env.example .env
+```
 
-- Node.js `24.22.3` or another compatible version allowed by `package.json`
-- pnpm 10
-- A Supabase project
-- Supabase Auth users for staff
-- A deployed HTTPS origin for staff camera access and browser mutations
-- Optional: n8n and a verified Resend sender
-- Optional: Figma Make for preview, CMS, and deployment integration
+```powershell
+Copy-Item .env.example .env
+```
 
-The repository pins Node.js and pnpm in `.mise.toml`.
-
-## Local setup
-
-1. Install the pinned toolchain:
-
-   ```bash
-   pnpm install --frozen-lockfile
-   ```
-
-2. Create a local environment file:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Fill in the Supabase database, Auth, application URL, ticket signing key, and optional n8n values.
-
-4. Apply the Supabase migrations described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
-
-5. Create at least one staff profile.
-
-6. Start the app:
+1. Configure the database connection, Supabase Auth, application origin, and ticket signing key. See [Configuration](#configuration).
+2. Apply the [Supabase migrations](supabase/migrations) in filename order using your project's migration tooling. Inspect the target schema before applying them to an existing database. Follow the [Supabase setup guide](SUPABASE_SETUP.md) to provision the schema and assign a `staff` or `admin` profile to an Auth user.
+3. For email delivery, import the [n8n workflow](n8n/scanova-registration-confirmation.json), configure the matching header secret and Gmail OAuth credential, then publish the workflow and use its production webhook URL. See the [n8n setup guide](n8n/N8N_SETUP.md).
+4. In Figma Make, use its managed preview. In a development environment with the required Figma context, run:
 
    ```bash
    pnpm dev
    ```
 
-7. Open `http://localhost:3000` for the public site or `http://localhost:3000/admin` for Payload CMS.
+Use `http://localhost:3000` by default for local development. The Make preview uses the URL assigned to the workspace. The [Make lifecycle guide](.figma/README.md) documents the managed setup.
 
-Inside Figma Make, use the existing development preview instead of starting a second server. The Make lifecycle starts and manages Next.js through `.figma/make/dev`.
+### Application entry points
 
-## Environment variables
-
-The complete template is in [.env.example](.env.example).
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DB_HOST` | Yes, unless `SUPABASE_DB_URL` is used | Supabase PostgreSQL host |
-| `DB_PORT` | No | PostgreSQL port, defaults to `5432` |
-| `DB_DATABASE` | Yes | PostgreSQL database name |
-| `DB_USERNAME` | Yes | PostgreSQL role |
-| `DB_PASSWORD` | Yes | PostgreSQL password |
-| `SUPABASE_DB_URL` | Alternative | Full PostgreSQL connection string |
-| `SUPABASE_CA_FILE` | Recommended | Path to the public Supabase CA certificate |
-| `SUPABASE_CA_CERT` | Alternative | PEM certificate, with literal `\n` sequences accepted |
-| `APP_URL` | Recommended | Public HTTPS origin used for origin checks |
-| `SUPABASE_URL` | Yes | Supabase project URL |
-| `SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase publishable API key |
-| `SCANOVA_TICKET_KEY` | Yes | At least 32 bytes of signing key material |
-| `N8N_WEBHOOK_URL` | Optional | n8n confirmation workflow webhook |
-| `N8N_WEBHOOK_SECRET` | Optional | Shared automation bearer header credential |
-| `NEXT_PUBLIC_SUPABASE_URL` | Compatibility fallback | Browser/server Supabase URL fallback |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Compatibility fallback | Supabase key fallback |
-
-`SCANOVA_TICKET_KEY` must remain stable across deployments. Changing it invalidates existing QR tokens unless they are migrated deliberately.
-
-Never expose `DB_PASSWORD`, `SCANOVA_TICKET_KEY`, `N8N_WEBHOOK_SECRET`, or other server credentials through `NEXT_PUBLIC_*` variables.
-
-## Supabase setup
-
-Follow [SUPABASE_SETUP.md](SUPABASE_SETUP.md) for migrations, staff provisioning, TLS, and privacy guidance.
-
-The migrations create:
-
-- `profiles`
-- `events`
-- `registrations`
-- `qr_tickets`
-- `checkin_logs`
-- `email_logs`
-- `audit_logs`
-- `scanova_rate_limits`
-
-Important database guarantees include:
-
-- A partial unique index allows only one confirmed registration per normalized email per event.
-- A unique `(event_id, request_id)` constraint makes retries idempotent.
-- The `scanova_register` function locks the event and validates status, deadline, duplicates, and capacity.
-- The active-ticket index allows at most one active ticket per registration and event.
-- Check-ins are unique per event and registration.
-- Operational tables have RLS enabled and web roles cannot read or mutate them directly.
-- The application server uses parameterized SQL.
-
-Use the Supabase SQL editor or migration tooling to add staff profiles:
-
-```sql
-insert into public.profiles (id, full_name, email, role)
-select id, 'Event Administrator', email, 'admin'
-from auth.users
-where lower(email) = lower('admin@example.invalid');
-```
-
-Use `staff` for scanner and roster access. Use `admin` for event creation/editing, attendee dashboard, export, revocation, and email resend.
-
-## Running the application
-
-```bash
-pnpm dev
-```
-
-The development server listens on `0.0.0.0` and on the Make-provided `$PORT`. Do not hardcode a port.
-
-## Public routes
-
-| Route | Behavior |
+| Route | Purpose |
 | --- | --- |
-| `/` | Main Scanova landing page and registration state |
+| `/` | Public landing page and access to registration |
 | `/events` | Public event catalog |
-| `/?event=<uuid>` | Opens the registration flow for an event |
-| `/?staff=scanner` | Staff login and QR scanner |
-| `/?staff=dashboard` | Administrator attendee dashboard |
-| `/?staff=events` | Staff event-management entry |
-| `/admin` | Payload CMS |
-| `/api/scanova/*` | Public, staff, and automation API routes |
+| `/?event=<uuid>` | Registration form with a specific event selected |
+| `/?staff=events` | Organizer sign-in and role-appropriate event operations |
+| `/?staff=scanner` | Organizer QR check-in |
+| `/admin` | Figma-managed Payload CMS |
+| `/api/scanova/*` | Public, Organizer, administrator, and automation endpoints |
 
-## API overview
+## Configuration
 
-All Scanova routes begin with `/api/scanova`. JSON mutations must use the configured application origin. API responses are uncached and errors use:
+The [environment template](.env.example) lists the common settings. Supply values for the features you enable.
 
-```json
-{
-  "code": "error_code",
-  "message": "Human-readable explanation"
-}
-```
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_URL` | `http://localhost:3000` in the template | Application origin for browser mutation checks. Use the published HTTPS origin in production. |
+| `SUPABASE_URL` | Unset | Supabase project URL for Organizer authentication and the HTTPS relay. |
+| `SUPABASE_PUBLISHABLE_KEY` | Unset | Supabase publishable key for Organizer authentication. |
+| `SCANOVA_TICKET_KEY` | Unset | Required server-only signing key of at least 32 bytes. Keep it stable so existing QR tickets remain valid. |
+| `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD` | Unset | Direct PostgreSQL connection settings when `SUPABASE_DB_URL` is unset. |
+| `DB_PORT` | `5432` | Port for a direct PostgreSQL connection. |
+| `DB_DATABASE` | `postgres` in the template | Database name for a direct connection. |
+| `SUPABASE_DB_URL` | Unset | Full connection-string alternative to individual database settings. |
+| `SUPABASE_CA_FILE`, `SUPABASE_CA_CERT` | Unset | File path or PEM contents for the trusted CA used by the individual-settings PostgreSQL connection. |
+| `N8N_WEBHOOK_URL` | Unset | Production webhook URL. Without it, registrations still issue QR tickets and email remains pending. |
+| `N8N_WEBHOOK_SECRET` | Unset | Shared secret used in the `x-scanova-secret` header for delivery and automation callbacks. |
+| `SCANOVA_EDGE_ENABLED` | Unset | Set to `true` to forward Scanova API requests to the Supabase Edge Function. |
+| `SCANOVA_TEST_ORIGIN` | `http://localhost:3000` | Loopback origin used by the integration verifier. |
 
-Public routes include:
+<details>
+<summary>Managed runtime and relay settings</summary>
 
-| Method and route | Purpose |
+The HTTPS relay reads `SUPABASE_URL` and `SCANOVA_TICKET_KEY` on the server. The Edge Function uses its Supabase database connection and reads the application origin, authentication, ticket, and webhook settings from Supabase Vault. Shared signing and automation secrets must match across the runtimes that use them.
+
+The direct authentication implementation accepts `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` as compatibility fallbacks. Keep database credentials, the ticket key, and the webhook secret in server-side configuration. Figma supplies its managed runtime and Payload settings.
+
+</details>
+
+## Available Scripts
+
+| Script | Description |
 | --- | --- |
-| `GET /api/scanova/events` | List available events and live availability |
-| `POST /api/scanova/registrations` | Create or retry an attendee registration |
+| `pnpm dev` | Start the Next.js development server. Use Make’s existing preview in a managed workspace. |
+| `pnpm build` | Run the integrated production build through `payload build`. |
+| `pnpm start` | Serve a completed production build. |
+| `pnpm format <path>` | Format the selected files with oxfmt. |
+| `pnpm payload <command>` | Run a Payload CLI command in a configured workspace. |
+| `pnpm generate:importmap` | Regenerate the Payload admin import map when recovering a missing or stale map. |
+| `pnpm generate:types` | Run the configured Payload type-generation command. Make normally regenerates types automatically. |
+| `pnpm exec tsc --noEmit --incremental false` | Check TypeScript without emitting build output. |
+| `node --env-file=.env scripts/verify-registration.mjs` | Run the isolated registration integration verifier. |
+| `node scripts/package-scanova-edge.mjs` | Package the Scanova Edge Function and its dependencies for deployment. |
+| `node --env-file=.env scripts/configure-scanova-edge.mjs <host> <user> <site> <webhook>` | Store the relay’s runtime settings in Supabase Vault. |
+| `figma make verify-deploy` | Verify the production build and inspect its route table in the Make lifecycle context. |
 
-Staff routes require a Supabase session:
+Figma Make invokes [`.figma/make/deploy`](.figma/make/deploy) and [`.figma/make/deploy-preview`](.figma/make/deploy-preview) for managed publishing and deployment previews.
 
-| Method and route | Purpose |
-| --- | --- |
-| `POST /api/scanova/staff/login` | Create a staff session |
-| `POST /api/scanova/staff/logout` | Clear the staff session |
-| `GET /api/scanova/staff/session` | Read the authorized profile |
-| `GET /api/scanova/staff/events` | List events available to staff |
-| `GET /api/scanova/staff/checkin-roster` | Read check-in counts |
-| `POST /api/scanova/staff/checkin-roster` | Search a manual verification roster |
-| `POST /api/scanova/staff/dashboard` | Read filtered administrator dashboard data |
-| `POST /api/scanova/staff/export` | Export matching attendee rows |
-| `POST /api/scanova/staff/events` | Create or edit an event |
-| `POST /api/scanova/staff/checkin` | Check in a scanned or manual ticket |
-| `POST /api/scanova/staff/revoke` | Revoke a ticket |
-| `POST /api/scanova/staff/resend` | Requeue a definitive provider rejection |
+## Testing
 
-Automation routes require `x-scanova-secret` and are documented in [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
-
-## n8n and email setup
-
-Scanova can operate without n8n: registrations remain confirmed and tickets remain usable, but email delivery stays pending.
-
-To enable confirmation email:
-
-1. Import `n8n/scanova-registration-confirmation.json`.
-2. Configure the n8n Header Auth secret to match `N8N_WEBHOOK_SECRET`.
-3. Configure Resend credentials and a verified sender.
-4. Replace static app origins in the workflow with the deployed HTTPS origin.
-5. Publish the workflow and set `N8N_WEBHOOK_URL` to its production webhook URL.
-6. Activate the workflow's one-minute retry trigger.
-
-Full instructions and acceptance checks are in [n8n/N8N_SETUP.md](n8n/N8N_SETUP.md).
-
-The delivery system uses idempotency and short-lived claims, so replayed n8n requests do not create duplicate registrations or duplicate Resend sends.
-
-## Optional Supabase Edge relay
-
-Set `SCANOVA_EDGE_ENABLED=true` to relay Scanova API calls through `supabase/functions/scanova-api`. The edge function expects relay configuration in Supabase Vault and authenticates Next.js requests with an HMAC-derived relay token.
-
-Keep `SCANOVA_EDGE_ENABLED` unset or false when running the normal Next.js server implementation. Database and application configuration must still be available to the implementation that is active.
-
-## Payload CMS
-
-Payload is available at `/admin` and uses Figma SSO for CMS editors. The CMS is configured in `src/payload.config.ts`.
-
-Included collections are:
-
-- `Admins`
-- `Media`
-- `Folders`
-- `Tags`
-- `Events`
-
-The Payload `Events` collection is a CMS/event editorial model. It is separate from the operational `public.events` table used by registrations and check-in. Changes in one model do not automatically update the other.
-
-Use the Payload setup only for its configured CMS responsibilities. Public app signup and public staff authorization are separate concerns.
-
-## Verification and checks
-
-Run a TypeScript check:
+The repository includes a standalone integration verifier and manual acceptance checks.
 
 ```bash
 pnpm exec tsc --noEmit --incremental false
-```
-
-Run a production build in the Make lifecycle:
-
-```bash
-pnpm build
-```
-
-`pnpm build` runs `payload build`, which performs the integrated Payload and Next.js build.
-
-Run the live registration verifier against an isolated loopback preview:
-
-```bash
 node --env-file=.env scripts/verify-registration.mjs
 ```
 
-Set `SCANOVA_TEST_ORIGIN` if the preview is not at `http://localhost:3000`. The verifier intentionally refuses non-loopback origins and refuses to run if `N8N_WEBHOOK_URL` is configured.
+Run the verifier against a running loopback preview and an isolated test database. Use individual `DB_*` connection settings and leave `N8N_WEBHOOK_URL` unset in both the app and test environments. The verifier creates fixtures, checks registration validation, duplicate and retry behavior, concurrent capacity, QR decoding, and persisted delivery records, then removes its fixtures. Setting `N8N_WEBHOOK_SECRET` also enables simulated delivery callback checks.
 
-It creates temporary events and registrations, verifies:
+For manual acceptance, test Organizer permissions, camera and image upload, manual ticket lookup, and duplicate check-in. For email, use a staging event and an inbox you control to inspect the confirmation and verify the recorded delivery outcome.
 
-- validation and closed/expired events
-- duplicate registration and request-id retry behavior
-- concurrent final-slot requests and capacity
-- QR generation and decoding
-- persisted PostgreSQL records
-- public availability counts
-- optional authenticated n8n callback transitions
-- cleanup of all temporary fixture rows
+## Project Structure
 
-For a Make deployment, run `figma make verify-deploy`, inspect the route table, and visit the generated public routes. Follow the manual staff, camera, n8n, and email acceptance checks in [API_DOCUMENTATION.md](API_DOCUMENTATION.md) and [n8n/N8N_SETUP.md](n8n/N8N_SETUP.md).
+```text
+.
+├── .figma/make/                  # Managed install, preview, build, and deployment
+├── n8n/                          # Gmail confirmation workflow and setup guide
+├── public/                       # Static assets, including the project favicon
+├── scripts/                      # Registration verification and edge deployment helpers
+├── src/
+│   ├── app/
+│   │   ├── (frontend)/           # Public pages, Organizer UI, and Scanova API route
+│   │   └── (payload)/            # Managed Payload CMS and API routes
+│   ├── collections/             # Payload collection definitions
+│   ├── lib/scanova/              # Auth, database, QR, delivery, and operation logic
+│   └── payload.config.ts         # Figma-managed Payload configuration
+├── supabase/
+│   ├── functions/scanova-api/    # Supabase HTTPS relay entry point
+│   └── migrations/              # Operational schema and delivery migrations
+├── .env.example                  # Server environment template
+├── API_DOCUMENTATION.md
+└── SUPABASE_SETUP.md
+```
 
-## Security and operational notes
+## Documentation
 
-- Registration, staff, and automation endpoints use server-side validation and structured errors.
-- Browser mutations require a matching origin.
-- JSON request bodies are limited to 16 KB.
-- Staff login and dashboard actions have database-backed rate limits.
-- Staff authorization comes from Supabase Auth plus the `profiles` role row.
-- QR check-in references are HMAC-signed; only ticket digests are stored.
-- Revocation and attendance updates are auditable.
-- n8n automation endpoints require a timing-safe shared secret.
-- n8n callback claims expire after three minutes.
-- Email dispatch records pending, sent, and failed states and retries uncertain outcomes.
-- Deployments should run only over HTTPS.
-- Camera access generally requires HTTPS or localhost.
-- Staff exports contain personal data and should be restricted and retained according to the organizer's privacy policy.
-
-## Privacy and retention
-
-Scanova stores names, emails, organizations, phone numbers, registration timestamps, ticket IDs, attendance records, and email-delivery state.
-
-Before production use:
-
-- Publish the event organizer's privacy notice.
-- Define an attendee-data retention period.
-- Restrict dashboard and export access to authorized staff.
-- Remove or anonymize old operational records using an authorized procedure.
-- Document the organizer contact and data-deletion process.
-- Keep aggregate reporting records only when no attendee-level record is required.
-
-## Troubleshooting
-
-| Problem | Check |
+| Resource | Covers |
 | --- | --- |
-| Database configuration missing | Set DB fields or `SUPABASE_DB_URL`, and include the Supabase CA certificate |
-| Staff login unavailable | Verify `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` and ensure the user has a `profiles` row |
-| Staff gets 403 | Confirm the profile role is `staff` or `admin` |
-| Registration returns 503 | Verify PostgreSQL, `SCANOVA_TICKET_KEY`, and the Supabase migration state |
-| Camera does not start | Use HTTPS or localhost and allow browser camera permission |
-| Browser mutation returns 403 | Set `APP_URL` or preview origin exactly to the deployed public origin |
-| Email stays pending | Set the n8n URL and secret, publish the workflow, and check n8n execution logs |
-| Email is failed | Review the Resend credential, verified sender, and provider dashboard |
-| Existing tickets stop verifying | Check that `SCANOVA_TICKET_KEY` has not changed |
-| Supabase Edge requests fail | Verify the relay secret, Edge function, Vault values, and `SCANOVA_EDGE_ENABLED` |
-| Payload preview resources are blocked | Preserve the Figma `allowedDevOrigins` and server-action origin configuration |
+| [Scanova API](API_DOCUMENTATION.md) | Request formats, route permissions, and check-in behavior |
+| [Supabase setup](SUPABASE_SETUP.md) | Database connections, migrations, Organizer profiles, and retention |
+| [n8n confirmation workflow](n8n/N8N_SETUP.md) | Gmail credentials, webhook setup, retries, and acceptance checks |
+| [Figma Make lifecycle](.figma/README.md) | Project setup, preview, and publishing |
+| [Registration verifier](scripts/verify-registration.mjs) | Integration assertions and temporary fixture cleanup |
 
-## Reference documentation
+## Team / Contributors
 
-- [Supabase setup](SUPABASE_SETUP.md)
-- [API documentation](API_DOCUMENTATION.md)
-- [n8n workflow setup](n8n/N8N_SETUP.md)
-- [Environment template](.env.example)
+| Name | Role | Contributions |
+| --- | --- | --- |
+| Czercie Lhyanne Basco | Full-Stack Developer | UI/UX mock-up, frontend and backend development, system integration |
+| Jan Darwin Eugenio | QA Lead | Test planning, test case development, system testing, bug tracking and quality assurance |
+| Mark Janel Cortas | Database Administrator | Database design, schema management, SQL queries, data integrity and database optimization |
+| Geena Mae Nuesca | Frontend Developer | UI implementation, reusable frontend components, responsive layouts and interface refinement |
+| Khyle Cervantes | Documentation & Integration | Technical documentation, system documentation, integration support and documentation maintenance |
+
+<hr>
+
+<div align="center">
+  <sub>Scanova · Made for better arrivals.</sub>
+</div>
