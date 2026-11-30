@@ -197,7 +197,7 @@ function Dashboard({ event, picker, profile, signOut, notify, refreshEvents, err
         </div>
       </div>
       {(error || failure) && <p className="consent-error" role="alert">{failure || error}</p>}
-      {editing && <EventEditor event={editing === 'edit' ? event : undefined} close={() => setEditing(null)}
+      {editing && <EventEditor key={editing} modal={editing === 'new'} event={editing === 'edit' ? event : undefined} close={() => setEditing(null)}
         saved={async () => { setEditing(null); await refreshEvents(); setRevision(current => current + 1); notify('Event saved') }}/>}
       <div className="stat-grid">
         {card('Total registered',stats?.total,(stats?.confirmed ?? 0) + ' confirmed','users')}
@@ -240,22 +240,33 @@ function Dashboard({ event, picker, profile, signOut, notify, refreshEvents, err
   </div>
 }
 
-function EventEditor({ event, close, saved }: { event?: ScanovaEvent; close: () => void; saved: () => Promise<void> }) {
+function EventEditor({ event, modal, close, saved }: { event?: ScanovaEvent; modal: boolean; close: () => void; saved: () => Promise<void> }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const current = dialog.current
+    current?.showModal()
+    return () => { current?.close() }
+  }, [])
+  const dismiss = () => {
+    dialog.current?.close()
+    close()
+  }
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget))
     setBusy(true)
     try {
       await scanova('staff/events', { ...data, id: event?.id, capacity: Number(data.capacity) })
+      dialog.current?.close()
       await saved()
     } catch (error) { setError(message(error)) }
     finally { setBusy(false) }
   }
   const deadline = event ? new Date(new Date(event.deadline).getTime() + 8*60*60*1000).toISOString().slice(0, 16) : ''
-  return <form className="registration-form glass my-5" onSubmit={submit}>
-    <h2>{event ? 'Edit event' : 'Create event'}</h2>
+  const form = <form className={modal ? 'registration-form' : 'registration-form glass my-5'} onSubmit={submit}>
+    <h2 id={modal ? 'create-event-title' : undefined}>{event ? 'Edit event' : 'Create event'}</h2>
     {[
       ['name','Event name','text',event?.name], ['venue','Venue','text',event?.venue],
       ['date','Event date','date',event?.date], ['start','Start time','time',event?.start.slice(0,5)],
@@ -268,8 +279,13 @@ function EventEditor({ event, close, saved }: { event?: ScanovaEvent; close: () 
       {['upcoming','open','closed','archived'].map(value => <option key={value}>{value}</option>)}
     </select></label>
     {error && <p role="alert">{error}</p>}
-    <div className="flex gap-3"><button className="primary" disabled={busy}>Save event</button><button className="secondary" type="button" onClick={close}>Cancel</button></div>
+    <div className="flex flex-wrap gap-3"><button className="primary" disabled={busy}>Save event</button><button className="secondary" type="button" disabled={modal && busy} onClick={dismiss}>Cancel</button></div>
   </form>
+  return modal ? <dialog ref={dialog} aria-labelledby="create-event-title"
+    className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[620px] overflow-y-auto overscroll-contain rounded-[24px] border border-white/15 bg-[#131d35] p-0 text-white backdrop:bg-black/65 backdrop:backdrop-blur-sm"
+    onCancel={e => { e.preventDefault(); if (!busy) dismiss() }}>
+    {form}
+  </dialog> : form
 }
 
 function Scanner({ event, picker, exit, errorMessage, signOut, Icon, Logo }: Art & {
