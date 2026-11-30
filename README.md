@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/scanova-logo.png" width="96" height="96" alt="Scanova logo">
+  <img src="public/scanova-logo.svg" width="96" height="96" alt="Scanova logo">
   <h1>Scanova Event Registration</h1>
   <p><strong>Thoughtful registration. Effortless entry.</strong></p>
   <p>Scanova gives attendees a QR ticket when they reserve a seat and helps organizers manage events, send confirmations, and check guests in.</p>
