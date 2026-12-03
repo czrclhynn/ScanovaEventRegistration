@@ -14,6 +14,7 @@
   </p>
   <p>
     <a href="#about">About</a> ·
+    <a href="#project-showcase">Project Showcase</a> ·
     <a href="#highlights">Highlights</a> ·
     <a href="#features">Features</a> ·
     <a href="#tech-stack">Tech Stack</a> ·
@@ -34,6 +35,20 @@ Scanova is an event registration and attendance system for seminars, workshops, 
 Supabase PostgreSQL stores the operational records. After a reservation succeeds, Scanova issues a private QR ticket immediately and queues a confirmation for n8n to send through Gmail. On event day, organizers use the same ticket to verify entry.
 
 [Open the live Scanova site](https://scanova-eventregistration.figma.site/)
+
+## Project Showcase
+
+See how attendees register and receive an automated Gmail confirmation, and how organizers manage events and verify QR tickets at check-in. Select any graphic to open it at full size.
+
+<p align="center">
+  <a href="output/linkedin/01-Scanova-Registration.png"><img src="output/linkedin/01-Scanova-Registration.png" width="360" alt="Attendee registration with event selection and seat availability"></a>
+  <a href="output/linkedin/02-Scanova-Gmail-Confirmation.png"><img src="output/linkedin/02-Scanova-Gmail-Confirmation.png" width="360" alt="Sample automated Gmail confirmation with a centered QR ticket"></a>
+</p>
+
+<p align="center">
+  <a href="output/linkedin/03-Scanova-Organizer-Dashboard.png"><img src="output/linkedin/03-Scanova-Organizer-Dashboard.png" width="360" alt="Organizer dashboard with event controls, attendance metrics, and CSV export"></a>
+  <a href="output/linkedin/04-Scanova-QR-Check-In.png"><img src="output/linkedin/04-Scanova-QR-Check-In.png" width="360" alt="QR check-in showing a successful scan and an already checked-in ticket"></a>
+</p>
 
 ## Highlights
 
