@@ -36,20 +36,6 @@ Supabase PostgreSQL stores the operational records. After a reservation succeeds
 
 [Open the live Scanova site](https://scanova-eventregistration.figma.site/)
 
-## Project Showcase
-
-See how attendees register and receive an automated Gmail confirmation, and how organizers manage events and verify QR tickets at check-in. Select any graphic to open it at full size.
-
-<p align="center">
-  <a href="output/linkedin/01-Scanova-Registration.png"><img src="output/linkedin/01-Scanova-Registration.png" width="360" alt="Attendee registration with event selection and seat availability"></a>
-  <a href="output/linkedin/02-Scanova-Gmail-Confirmation.png"><img src="output/linkedin/02-Scanova-Gmail-Confirmation.png" width="360" alt="Sample automated Gmail confirmation with a centered QR ticket"></a>
-</p>
-
-<p align="center">
-  <a href="output/linkedin/03-Scanova-Organizer-Dashboard.png"><img src="output/linkedin/03-Scanova-Organizer-Dashboard.png" width="360" alt="Organizer dashboard with event controls, attendance metrics, and CSV export"></a>
-  <a href="output/linkedin/04-Scanova-QR-Check-In.png"><img src="output/linkedin/04-Scanova-QR-Check-In.png" width="360" alt="QR check-in showing a successful scan and an already checked-in ticket"></a>
-</p>
-
 ## Highlights
 
 - **Capacity protection** — PostgreSQL locks the event during registration to prevent concurrent requests from overselling the last seat. Idempotent request IDs let the browser retry safely.
